@@ -586,17 +586,47 @@
     text-overflow: ellipsis;
   }
 
-  .armor-img span {
-    width: 100%;
-    height: 100%;
-    background-repeat: no-repeat;
-    background-size: 600% 100%;
-    background-position: 0 0;
-    filter: drop-shadow(0 0 4px var(--g));
+  /* Rüstungen: kompaktes 3er-Raster, Bild im echten Seitenverhältnis (nicht gestreckt) */
+  .armor-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .armor-grid .gear-card {
+    padding: 6px;
+    gap: 4px;
+    align-items: center;
+    text-align: center;
   }
 
   .gear-card .armor-img {
-    height: 92px;
+    width: 100%;
+    height: 54px;
+  }
+
+  .armor-img span {
+    display: block;
+    height: 50px;
+    aspect-ratio: 173 / 200;
+    background-repeat: no-repeat;
+    background-size: 600% 100%;
+    background-position: 0 0;
+    filter: drop-shadow(0 0 3px var(--g));
+  }
+
+  .armor-grid .gear-name {
+    font-size: 9.5px;
+    max-width: 100%;
+  }
+
+  .armor-grid .gear-rarity {
+    font-size: 8.5px;
+    margin-top: -2px;
+  }
+
+  .armor-grid .action-pill {
+    padding: 5px 4px;
+    font-size: 9px;
   }
 
   .gear-rarity {
@@ -1472,7 +1502,7 @@
           ${upgradeCard("regen", "HP/REGEN")}
         </div>
         <div class="sub-title">RÜSTUNG 🛡</div>
-        <div class="gear-grid">
+        <div class="gear-grid armor-grid">
           ${[...state.armors].sort((a, b) => b.rarity - a.rarity || a.id.localeCompare(b.id)).map(a => {
             const d = armorDef(a.id);
             const eq = state.armorEquipped.id === a.id && state.armorEquipped.rarity === a.rarity;
@@ -1481,7 +1511,7 @@
               <div class="gear-img armor-img"><span style="background-image:url('${d.uri}')"></span></div>
               <div class="gear-name">${d.name} <span style="color:#94a3b8">x${a.count}</span></div>
               <div class="gear-rarity" style="color:${RARITY_COLORS[a.rarity]}">${RARITIES[a.rarity]} · +${Math.round(ARMOR_HP[a.rarity] * 100)}% HP</div>
-              <button class="action-pill" data-armor="${a.id}|${a.rarity}" ${eq ? "disabled" : ""}>${eq ? "AUSGERÜSTET" : "ANLEGEN"}</button>
+              <button class="action-pill" data-armor="${a.id}|${a.rarity}" ${eq ? "disabled" : ""}>${eq ? "AKTIV" : "ANLEGEN"}</button>
             </div>`;
           }).join("")}
         </div>
