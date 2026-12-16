@@ -13,7 +13,7 @@
 - 6 Skills (Plasma, Overdrive, Laser, Dash, Shield, EMP), optional automatisch
 - Wellen mit Boss-Welle, Stages und Kapitel
 - Held mit HP und Regeneration, Gegner greifen an
-- Austauschbare Waffen-Skins (Neon-Katana, Plasma-Klinge, Volt-Edge, Void-Saber)
+- 6 Waffen-Skins (Plasma Katana, Matrix Slicer, Volt Blade, Quantum Blade, Toxic Edge, Cyber-Blade MK-IV [Mythic])
 - Credit-Upgrades (ATK, CRIT, ASPD, HP/REGEN) und Core-Upgrades (Blade-Tuning, Kampfdrohne)
 - Gacha-Summon x10, Auto-Merge, Shop
 - Daily Missions mit Reset um Mitternacht
