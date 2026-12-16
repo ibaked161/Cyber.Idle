@@ -15,6 +15,7 @@
 - Held mit HP und Regeneration, Gegner greifen an
 - 21 Schwert-Skins von Common bis Mythic (u. a. Plasma Katana, Omega Blade, Cyber-Blade MK-IV)
 - Credit-Upgrades (ATK, CRIT, ASPD, HP/REGEN) und Core-Upgrades (Blade-Tuning, Kampfdrohne)
+- Rüstungen (Neo-Samurai, Toxic Ronin) mit Seltenheit und HP-Bonus, per Armor-Capsule und Merge aufwertbar
 - Gacha-Summon x10, Auto-Merge, Shop
 - Daily Missions mit Reset um Mitternacht
 - Offline-Belohnung (bis zu 8 Stunden)
@@ -30,3 +31,8 @@ Held (Schlag-Animation ohne Waffe, 6 Frames), normale Gegner (Lauf-Animation, 4 
 Der Held hat keine Waffe im Sprite – die Waffe wird pro Frame in die Hand gezeichnet (`HERO_SHEET.hands`).
 Neue Waffen kommen in `WEAPON_SKINS`. Mit `img: loadSprite("sprites/meine_waffe.png")` wird ein Bild genutzt:
 Klinge waagerecht, Spitze nach rechts, transparenter Hintergrund. `gripX` = Griffposition, `length` = Länge im Spiel.
+
+### Eigene Rüstungen
+
+Eine Rüstung ist ein komplettes Helden-Sprite-Sheet mit denselben 6 Posen (leere Hände, schwarzer Hintergrund).
+Aufbereitet wird es in `ARMOR_SHEET_URI` eingetragen und in `ARMORS` hinzugefügt. Originale liegen in `sprites/armors/`.
