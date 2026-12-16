@@ -22,4 +22,4 @@
 ## Sprites
 
 Eigene Grafiken werden oben im Skript im Objekt `SPRITES` eingetragen.
-Die Drohne ist bereits eingebettet; die Originalgrafik liegt in `sprites/drone.png`.
+Held (Schlag-Animation, 6 Frames) und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
