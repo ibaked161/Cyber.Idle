@@ -22,4 +22,4 @@
 ## Sprites
 
 Eigene Grafiken werden oben im Skript im Objekt `SPRITES` eingetragen.
-Held (Schlag-Animation, 6 Frames) und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
+Held (Schlag-Animation, 6 Frames), normale Gegner (Lauf-Animation, 4 Frames) und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
