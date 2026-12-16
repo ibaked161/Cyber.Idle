@@ -13,6 +13,7 @@
 - 6 Skills (Plasma, Overdrive, Laser, Dash, Shield, EMP), optional automatisch
 - Wellen mit Boss-Welle, Stages und Kapitel
 - Held mit HP und Regeneration, Gegner greifen an
+- Austauschbare Waffen-Skins (Neon-Katana, Plasma-Klinge, Volt-Edge, Void-Saber)
 - Credit-Upgrades (ATK, CRIT, ASPD, HP/REGEN) und Core-Upgrades (Blade-Tuning, Kampfdrohne)
 - Gacha-Summon x10, Auto-Merge, Shop
 - Daily Missions mit Reset um Mitternacht
@@ -22,4 +23,10 @@
 ## Sprites
 
 Eigene Grafiken werden oben im Skript im Objekt `SPRITES` eingetragen.
-Held (Schlag-Animation, 6 Frames), normale Gegner (Lauf-Animation, 4 Frames), Bodenkachel und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
+Held (Schlag-Animation ohne Waffe, 6 Frames), normale Gegner (Lauf-Animation, 4 Frames), Bodenkachel und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
+
+### Eigene Waffen-Skins
+
+Der Held hat keine Waffe im Sprite – die Waffe wird pro Frame in die Hand gezeichnet (`HERO_SHEET.hands`).
+Neue Waffen kommen in `WEAPON_SKINS`. Mit `img: loadSprite("sprites/meine_waffe.png")` wird ein Bild genutzt:
+Klinge waagerecht, Spitze nach rechts, transparenter Hintergrund. `gripX` = Griffposition, `length` = Länge im Spiel.
