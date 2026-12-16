@@ -528,6 +528,68 @@
     margin-top: 2px;
   }
 
+  .gear-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .gear-card {
+    background: var(--panel-2);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .gear-card.equipped {
+    border-color: var(--c);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+
+  .gear-img {
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--c) 22%, transparent), rgba(2, 6, 23, 0.6) 70%);
+  }
+
+  .gear-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform: scaleY(-1);
+    filter: drop-shadow(0 0 4px var(--g));
+  }
+
+  .gear-card.locked .gear-img img {
+    opacity: 0.5;
+  }
+
+  .gear-bar {
+    width: 70%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--c);
+    box-shadow: 0 0 8px var(--g);
+  }
+
+  .gear-name {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .gear-card .action-pill {
+    width: 100%;
+  }
+
   .toast.show {
     opacity: 1;
   }
@@ -857,7 +919,10 @@
     const L = skin.length;
     if (spriteReady(skin.img)) {
       const h = L * (skin.img.naturalHeight / skin.img.naturalWidth);
+      ctx.save();
+      ctx.scale(1, -1); // Bild senkrecht spiegeln, damit die Schneide richtig herum liegt
       ctx.drawImage(skin.img, -skin.gripX * L, -h / 2, L, h);
+      ctx.restore();
       return;
     }
     // Griff mit Wicklung
@@ -1312,20 +1377,19 @@
           ${upgradeCard("aspd", "ASPD")}
           ${upgradeCard("regen", "HP/REGEN")}
         </div>
-        <div class="sub-title">WAFFEN-SKINS ⚔</div>
-        <div class="list-stack">
+        <div class="sub-title">AUSRÜSTUNG ⚔</div>
+        <div class="gear-grid">
           ${WEAPON_SKINS.map(w => {
             const owned = state.ownedSkins.includes(w.id);
             const equipped = state.weaponSkin === w.id;
             const label = equipped ? "AUSGERÜSTET" : owned ? "AUSRÜSTEN" : `${fmt(w.price)} ❖`;
             const dis = equipped || (!owned && state.gems < w.price);
+            const src = WEAPON_IMG[w.id];
             return `
-            <div class="list-row">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="width:26px;height:6px;border-radius:3px;background:${w.color};box-shadow:0 0 8px ${w.glow};display:inline-block;"></span>
-                <strong>${w.name}</strong>
-              </div>
-              <button class="action-pill" data-skin="${w.id}" ${dis ? "disabled" : ""}>${label}</button>
+            <div class="gear-card${equipped ? " equipped" : ""}${owned ? "" : " locked"}" style="--c:${w.color};--g:${w.glow}">
+              <div class="gear-img">${src ? `<img src="${src}" alt="${w.name}">` : `<span class="gear-bar"></span>`}</div>
+              <div class="gear-name">${w.name}</div>
+              <button class="action-pill" data-skin="${w.id}" ${dis ? "disabled" : ""}>${owned || equipped ? "" : "🔒 "}${label}</button>
             </div>`;
           }).join("")}
         </div>
