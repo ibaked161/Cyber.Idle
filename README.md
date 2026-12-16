@@ -9,7 +9,7 @@
 
 ## Features
 
-- Offene 2D-Arena mit Follow-Kamera, Auto-Battle und Tap-to-Move
+- Endlose Cyberpunk-Welt aus nahtlosen Bodenkacheln mit Follow-Kamera, Auto-Battle und Tap-to-Move
 - 6 Skills (Plasma, Overdrive, Laser, Dash, Shield, EMP), optional automatisch
 - Wellen mit Boss-Welle, Stages und Kapitel
 - Held mit HP und Regeneration, Gegner greifen an
@@ -22,4 +22,4 @@
 ## Sprites
 
 Eigene Grafiken werden oben im Skript im Objekt `SPRITES` eingetragen.
-Held (Schlag-Animation, 6 Frames), normale Gegner (Lauf-Animation, 4 Frames) und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
+Held (Schlag-Animation, 6 Frames), normale Gegner (Lauf-Animation, 4 Frames), Bodenkachel und Drohne sind bereits eingebettet; die Grafiken liegen in `sprites/`.
