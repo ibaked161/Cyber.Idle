@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>CYBER-BLADE IDLE: NEO-SHIBUYA</title>
+<meta name="claude:search" content="A cyberpunk idle action game in portrait format. A hero with a neon blade auto-fights waves of enemies and bosses in an open arena, collects credits and cores, and buys upgrades, summons, merges and daily missions. Dark neon look with a skill bar and bottom navigation, similar to mobile idle RPGs." />
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(13, 20, 36, 0.95);
+    --panel-2: rgba(20, 31, 54, 0.96);
+    --border: rgba(88, 166, 255, 0.25);
+    --cyan: #38bdf8;
+    --pink: #f43f5e;
+    --violet: #a855f7;
+    --gold: #facc15;
+    --green: #22c55e;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #04070e;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 9:16 Hochformat-Shell mit 100dvh Vollbild-Arena */
+  #app {
+    position: relative;
+    width: 100%;
+    max-width: calc(100dvh * 9 / 16);
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Vollflächige 2D-Open-World-Kampfarena */
+  #world-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Kompaktes oberes HUD */
+  #top-hud {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .stage-pill {
+    pointer-events: auto;
+    flex: 1;
+    min-width: 0;
+    background: rgba(9, 14, 26, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 10px;
+  }
+
+  .stage-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+
+  #stage-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  .stage-fill {
+    height: 100%;
+    width: 20%;
+    background: linear-gradient(90deg, var(--cyan), var(--pink));
+    transition: width 0.2s ease;
+  }
+
+  .icon-btn {
+    pointer-events: auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(9, 14, 26, 0.86);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .stats-strip {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(9, 14, 26, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+
+  .stat-gold { color: var(--gold); }
+  .stat-cyan { color: var(--cyan); }
+  .stat-violet { color: #d8b4fe; }
+
+  .toggles-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+  }
+
+  .toggle-chip {
+    pointer-events: auto;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(9, 14, 26, 0.84);
+    color: #cbd5e1;
+    border-radius: 9px;
+    padding: 5px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.35px;
+    cursor: pointer;
+  }
+
+  .toggle-chip.active {
+    border-color: rgba(34, 197, 94, 0.65);
+    color: #86efac;
+    background: rgba(20, 83, 45, 0.58);
+  }
+
+  /* Unterer Bereich: 6 Skill-Buttons + 6er Navigationsleiste */
+  #bottom-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    padding: 0 8px max(8px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    pointer-events: none;
+  }
+
+  #skills-bar {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    padding: 6px;
+    border-radius: 16px;
+    background: rgba(9, 14, 26, 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+  }
+
+  .skill-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+  }
+
+  .skill-orb {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 800;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.2), rgba(15, 23, 42, 0.94));
+    overflow: hidden;
+  }
+
+  .skill-num {
+    position: absolute;
+    bottom: 1px;
+    right: 3px;
+    font-size: 9px;
+    font-weight: 900;
+    background: rgba(2, 6, 23, 0.88);
+    padding: 0 3px;
+    border-radius: 4px;
+    color: #e2e8f0;
+  }
+
+  .skill-cd {
+    position: absolute;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+
+  .skill-name {
+    font-size: 9px;
+    font-weight: 700;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 52px;
+  }
+
+  #nav-bar {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    padding: 5px;
+    border-radius: 16px;
+    background: rgba(9, 14, 26, 0.94);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+  }
+
+  .nav-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 11px;
+    padding: 6px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .nav-btn span.ico {
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .nav-btn span.lbl {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .nav-btn.active {
+    color: var(--text);
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  /* Einklappbares Bottom-Sheet für Upgrades / Cyber-Blade / Summon / Merge / Missionen / Shop */
+  #menu-sheet {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(138px + env(safe-area-inset-bottom));
+    max-height: 52dvh;
+    z-index: 20;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.7);
+  }
+
+  #menu-sheet.open {
+    display: flex;
+  }
+
+  .sheet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sheet-title {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    color: var(--cyan);
+  }
+
+  .close-sheet-btn {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .blade-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel-2);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+
+  .blade-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.3), rgba(56, 189, 248, 0.2));
+    border: 1px solid rgba(216, 180, 254, 0.5);
+    flex-shrink: 0;
+  }
+
+  .blade-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .blade-name {
+    font-size: 11px;
+    font-weight: 900;
+    color: #f3e8ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .blade-stats {
+    font-size: 10px;
+    color: #cbd5e1;
+    margin-top: 2px;
+  }
+
+  .upgrade-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .up-card {
+    background: var(--panel-2);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .up-meta {
+    min-width: 0;
+  }
+
+  .up-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .up-cost {
+    font-size: 9.5px;
+    color: var(--gold);
+    margin-top: 2px;
+  }
+
+  .lvl-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 7px 8px;
+    font-size: 9.5px;
+    font-weight: 900;
+    color: #052e16;
+    background: var(--green);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .lvl-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .list-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 11px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .action-pill {
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 10px;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .action-pill:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .toast {
+    position: absolute;
+    top: 34%;
+    left: 50%;
+    max-width: 90%;
+    text-align: center;
+    transform: translateX(-50%);
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid var(--cyan);
+    color: #e0f2fe;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .sub-title {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: var(--cyan);
+    margin-top: 2px;
+  }
+
+  .toast.show {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="world-canvas"></canvas>
+
+  <div id="top-hud">
+    <div class="hud-row">
+      <div class="stage-pill">
+        <div class="stage-header">
+          <span id="stage-label">STAGE 14-5: NEO-SHIBUYA SLUMS</span>
+          <span id="wave-label">2/10 ☠</span>
+        </div>
+        <div class="stage-bar"><div class="stage-fill" id="stage-fill"></div></div>
+      </div>
+      <button class="icon-btn" id="btn-sound" title="Sound umschalten">🔊</button>
+      <button class="icon-btn" id="btn-reset" title="Spielstand zurücksetzen">↺</button>
+    </div>
+
+    <div class="stats-strip">
+      <span>LV. <strong id="hud-lv">245</strong></span>
+      <span>CP: <strong id="hud-cp">42.8B</strong></span>
+      <span class="stat-gold">Ⓒ <strong id="hud-credits">142.5M</strong></span>
+      <span class="stat-cyan">◈ <strong id="hud-cores">82.1K</strong></span>
+      <span class="stat-violet">❖ <strong id="hud-gems">24,500</strong></span>
+    </div>
+
+    <div class="toggles-col">
+      <button class="toggle-chip" id="toggle-auto"></button>
+      <button class="toggle-chip" id="toggle-skills"></button>
+      <button class="toggle-chip" id="toggle-speed"></button>
+      <button class="toggle-chip" id="toggle-buffs"></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div id="menu-sheet">
+    <div class="sheet-top">
+      <span class="sheet-title" id="sheet-title">UPGRADES &amp; CYBER-BLADE</span>
+      <button class="close-sheet-btn" id="btn-close-sheet">▼ ARENA</button>
+    </div>
+    <div id="sheet-content"></div>
+  </div>
+
+  <div id="bottom-dock">
+    <div id="skills-bar"></div>
+    <div id="nav-bar">
+      <button class="nav-btn active" data-tab="battle"><span class="ico">⚔</span><span class="lbl">BATTLE</span></button>
+      <button class="nav-btn" data-tab="inventory"><span class="ico">🎒</span><span class="lbl">UPGRADES</span></button>
+      <button class="nav-btn" data-tab="summon"><span class="ico">📦</span><span class="lbl">SUMMON x10</span></button>
+      <button class="nav-btn" data-tab="merge"><span class="ico">🧩</span><span class="lbl">MERGE</span></button>
+      <button class="nav-btn" data-tab="missions"><span class="ico">📋</span><span class="lbl">MISSIONS</span></button>
+      <button class="nav-btn" data-tab="shop"><span class="ico">🛒</span><span class="lbl">SHOP</span></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =====================================================================
+     ZENTRALE SPRITES-KONFIGURATION FÜR SPÄTERE EIGENE SPRITES
+     ===================================================================== */
+  const DRONE_SPRITE_URI = "data:image/webp;base64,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";
+
+  const SPRITES = {
+    bg: null,     // z.B. loadSprite("sprites/neo_shibuya_bg.png")
+    hero: null,   // z.B. loadSprite("sprites/cyber_runner.png")
+    drone: loadSprite(DRONE_SPRITE_URI), // eigene Kampfdrohne (eingebettet)
+    enemy: null,  // z.B. loadSprite("sprites/cyber_enemy.png")
+    boss: null,   // z.B. loadSprite("sprites/shibuya_boss.png")
+    blade: null   // z.B. loadSprite("sprites/cyber_blade.png")
+  };
+  function loadSprite(src) {
+    const img = new Image();
+    img.src = src;
+    return img;
+  }
+  function spriteReady(img) {
+    return img && img.complete && img.naturalWidth > 0;
+  }
+  window.CyberBladeSprites = { SPRITES, loadSprite };
+
+  const SAVE_KEY = "cyber_blade_idle_neo_shibuya_v1";
+  const OFFLINE_CAP_SEC = 8 * 3600;
+  const WORLD_SIZE = 1800;
+
+  const SKILLS = [
+    { id: 1, name: "Plasma",    icon: "🌀", cd: 4.5, color: "#f97316" },
+    { id: 2, name: "Overdrive", icon: "⚡", cd: 7.0, color: "#eab308" },
+    { id: 3, name: "Laser",     icon: "🔦", cd: 6.0, color: "#ec4899" },
+    { id: 4, name: "Dash",      icon: "🏃", cd: 3.5, color: "#38bdf8" },
+    { id: 5, name: "Shield",    icon: "🛡", cd: 8.0, color: "#22c55e" },
+    { id: 6, name: "EMP",       icon: "💥", cd: 9.0, color: "#a855f7" }
+  ];
+
+  const RARITIES = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
+  const RARITY_MULT = [1, 2.2, 5, 12, 28];
+  const RARITY_COLORS = ["#cbd5e1", "#38bdf8", "#c084fc", "#facc15", "#f43f5e"];
+
+  /* =====================================================================
+     SPIELSTAND
+     ===================================================================== */
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  function defaultMissions() {
+    return [
+      { id: "m1", text: "Besiege 25 Cyber-Gegner", progress: 0, target: 25, rewardGems: 500, claimed: false },
+      { id: "m2", text: "Führe 15 Skill-Angriffe aus", progress: 0, target: 15, rewardGems: 750, claimed: false },
+      { id: "m3", text: "Führe 1 Summon x10 durch", progress: 0, target: 1, rewardGems: 1000, claimed: false }
+    ];
+  }
+
+  function defaultState() {
+    return {
+      lv: 245,
+      chapter: 14,
+      stage: 5,
+      wave: 2,
+      maxWave: 10,
+      credits: 142500000,
+      cores: 82100,
+      gems: 24500,
+      autoBattle: true,
+      autoSkills: false,
+      fastForward: true,
+      buffsActive: true,
+      soundOn: true,
+      upgrades: { atk: 420, crit: 180, aspd: 210, regen: 150 },
+      bladeTune: 0,
+      droneLv: 0,
+      equippedBlade: { name: "CYBER-BLADE MK-IV [MYTHIC]", lv: 180, rarity: 4, bonusPct: 450 },
+      inventory: [
+        { base: "Neon Katana Mk.I", rarity: 0, count: 3 },
+        { base: "Pulse Edge Mk.II", rarity: 1, count: 3 },
+        { base: "Arc Saber Mk.III", rarity: 2, count: 2 }
+      ],
+      missions: defaultMissions(),
+      missionDay: todayKey(),
+      lastSeen: 0,
+      kills: 0,
+      skillCasts: 0
+    };
+  }
+
+  // Alte Spielstände: Name "X [Rare]" → base "X"; gleiche Items zusammenfassen
+  function normalizeInventory(list) {
+    const out = [];
+    (list || []).forEach(it => {
+      const base = it.base || String(it.name || "Klinge").replace(/\s*\[[^\]]*\]\s*$/, "");
+      const rarity = Math.max(0, Math.min(RARITIES.length - 1, it.rarity | 0));
+      const count = Math.max(0, it.count | 0);
+      if (!count) return;
+      const ex = out.find(o => o.base === base && o.rarity === rarity);
+      if (ex) ex.count += count;
+      else out.push({ base, rarity, count });
+    });
+    return out;
+  }
+
+  function itemName(it) {
+    return `${it.base} [${RARITIES[it.rarity]}]`;
+  }
+
+  function addItem(base, rarity, n = 1) {
+    const ex = state.inventory.find(o => o.base === base && o.rarity === rarity);
+    if (ex) ex.count += n;
+    else state.inventory.push({ base, rarity, count: n });
+  }
+
+  function loadState() {
+    const def = defaultState();
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return def;
+      const p = JSON.parse(raw);
+      const s = { ...def, ...p };
+      s.upgrades = { ...def.upgrades, ...(p.upgrades || {}) };
+      s.equippedBlade = { ...def.equippedBlade, ...(p.equippedBlade || {}) };
+      s.inventory = normalizeInventory(p.inventory || def.inventory);
+      if (!Array.isArray(p.missions)) s.missions = defaultMissions();
+      return s;
+    } catch {
+      return def;
+    }
+  }
+
+  let state = loadState();
+  let activeTab = "battle";
+  let sheetOpen = false;
+  let audioCtx = null;
+
+  function saveState() {
+    state.lastSeen = Date.now();
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function playTone(freq = 520, dur = 0.07, type = "triangle") {
+    if (!state.soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  function fmt(n) {
+    if (n >= 1e15) return (n / 1e15).toFixed(2) + "Q";
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + "T";
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return Math.floor(n).toLocaleString("de-DE");
+  }
+
+  function fmtDuration(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }
+
+  function showToast(msg, ms = 1400) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), ms);
+  }
+
+  function bladeBonus() {
+    return state.equippedBlade.bonusPct + state.bladeTune * 10;
+  }
+
+  function getCombatStats() {
+    const baseAtk = 18000 * (1 + state.upgrades.atk * 0.045) * (1 + bladeBonus() / 100);
+    const buffMult = state.buffsActive ? 1.35 : 1.0;
+    const atk = baseAtk * buffMult;
+    const critChance = Math.min(0.95, 0.25 + state.upgrades.crit * 0.0025);
+    const critMult = 2.4;
+    const atkSpeed = Math.min(5.0, 1.2 + state.upgrades.aspd * 0.01);
+    const cp = atk * (1 + critChance * critMult) * atkSpeed * 18;
+    const maxHp = Math.floor(1000 * (1 + state.upgrades.regen * 0.02));
+    const regen = maxHp * 0.02 + state.upgrades.regen;
+    return { atk, critChance, critMult, atkSpeed, cp, maxHp, regen };
+  }
+
+  /* =====================================================================
+     DAILY-RESET & OFFLINE-BELOHNUNG
+     ===================================================================== */
+  function checkDailyReset(silent = false) {
+    const t = todayKey();
+    if (state.missionDay !== t) {
+      state.missions = defaultMissions();
+      state.missionDay = t;
+      if (!silent) showToast("Neue Daily Missions verfügbar!", 2500);
+      if (sheetOpen && activeTab === "missions") renderSheetContent();
+      return true;
+    }
+    return false;
+  }
+
+  function applyOffline() {
+    if (!state.lastSeen) return;
+    const sec = Math.min(OFFLINE_CAP_SEC, (Date.now() - state.lastSeen) / 1000);
+    if (sec < 60) return;
+    const st = getCombatStats();
+    const killsPerSec = Math.min(2, st.atkSpeed * 0.25);
+    const perKill = 950000 * (1 + state.wave * 0.08);
+    const credits = Math.floor(perKill * killsPerSec * 0.1 * sec);
+    const cores = Math.floor(85 * killsPerSec * 0.1 * sec);
+    state.credits += credits;
+    state.cores += cores;
+    state.lastSeen = Date.now();
+    showToast(`OFFLINE ${fmtDuration(sec)}: +${fmt(credits)} Ⓒ · +${fmt(cores)} ◈`, 4500);
+    playTone(880, 0.18, "sine");
+  }
+
+  /* =====================================================================
+     ARENA, HELD & GEGNER
+     ===================================================================== */
+  const hero = {
+    x: 900, y: 900,
+    targetX: null, targetY: null,
+    radius: 16,
+    facing: 0,
+    attackTimer: 0,
+    slashAnim: 0,
+    shieldTimer: 0,
+    overdriveTimer: 0,
+    droneAngle: 0,
+    droneTimer: 0,
+    droneAim: 0,
+    hp: 1,
+    invuln: 0,
+    hurtFlash: 0,
+    deadTimer: 0
+  };
+
+  const enemies = [];
+  const orbs = [];
+  const floatTexts = [];
+  const slashes = [];
+  const beams = [];
+  const skillCooldowns = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  const cam = { x: hero.x, y: hero.y };
+  const DRONE_ORBIT = 38;
+  let waveClearTimer = 0;
+  let autoSkillTimer = 0;
+
+  function chapterScale() {
+    return Math.pow(1.1, Math.max(0, state.chapter - 14));
+  }
+
+  function enemyDamage(isBoss) {
+    return (isBoss ? 4 : 1) * 120 * (1 + (state.chapter - 1) * 0.1 + state.wave * 0.05);
+  }
+
+  function spawnWave() {
+    const isBoss = state.wave >= state.maxWave;
+    const total = isBoss ? 1 : 4 + Math.floor(state.wave / 3);
+    for (let i = 0; i < total; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 200 + Math.random() * 220;
+      const ex = Math.max(120, Math.min(WORLD_SIZE - 120, hero.x + Math.cos(ang) * dist));
+      const ey = Math.max(120, Math.min(WORLD_SIZE - 120, hero.y + Math.sin(ang) * dist));
+      const maxHp = (isBoss ? 9500000 : 1900000) * (1 + (state.wave - 1) * 0.25) * chapterScale();
+      enemies.push({
+        x: ex, y: ey,
+        hp: maxHp, maxHp,
+        isBoss,
+        radius: isBoss ? 26 : 15,
+        hitFlash: 0,
+        atkTimer: 0.8 + Math.random() * 0.6,
+        dead: false
+      });
+    }
+    if (isBoss) showToast("⚠ BOSS-WELLE ⚠", 1800);
+  }
+
+  function nextWave() {
+    state.wave += 1;
+    if (state.wave > state.maxWave) {
+      state.wave = 1;
+      state.stage += 1;
+      if (state.stage > 10) {
+        state.stage = 1;
+        state.chapter += 1;
+      }
+      state.gems += 150;
+      showToast(`STAGE ${state.chapter}-${state.stage} FREIGESCHALTET! +150 ❖`, 2000);
+      playTone(990, 0.2, "sine");
+    }
+    spawnWave();
+  }
+
+  function spawnOrb(x, y, kind, value) {
+    orbs.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 140,
+      vy: (Math.random() - 0.5) * 140,
+      kind, value,
+      life: 2.5
+    });
+  }
+
+  function collectOrb(o) {
+    if (o.kind === "core") {
+      state.cores += o.value;
+    } else {
+      state.credits += o.value;
+      addFloatText(hero.x, hero.y - 30, `+${fmt(o.value)} Ⓒ`, "#4ade80");
+    }
+  }
+
+  function addFloatText(x, y, text, color = "#ffffff", big = false) {
+    if (floatTexts.length > 60) floatTexts.shift();
+    floatTexts.push({ x, y, text, color, big, life: 0.85 });
+  }
+
+  function updateMission(id, delta) {
+    const m = state.missions.find(x => x.id === id);
+    if (m && !m.claimed) m.progress = Math.min(m.target, m.progress + delta);
+  }
+
+  function damageEnemy(enemy, rawDmg, forceCrit = false) {
+    if (enemy.dead) return;
+    const stats = getCombatStats();
+    const isCrit = forceCrit || Math.random() < stats.critChance;
+    const odMult = hero.overdriveTimer > 0 ? 1.6 : 1.0;
+    const dmg = rawDmg * odMult * (isCrit ? stats.critMult : 1.0);
+    enemy.hp -= dmg;
+    enemy.hitFlash = 0.12;
+
+    addFloatText(
+      enemy.x + (Math.random() - 0.5) * 16,
+      enemy.y - 18,
+      (isCrit ? "CRIT " : "") + fmt(dmg),
+      isCrit ? "#facc15" : "#f8fafc",
+      isCrit
+    );
+
+    if (enemy.hp <= 0) {
+      enemy.dead = true;
+      const idx = enemies.indexOf(enemy);
+      if (idx !== -1) enemies.splice(idx, 1);
+
+      state.kills += 1;
+      updateMission("m1", 1);
+
+      const creditDrop = (enemy.isBoss ? 4200000 : 950000) * (1 + state.wave * 0.08) * chapterScale();
+      const coreDrop = (enemy.isBoss ? 420 : 85) + (Math.random() < 0.45 ? 25 : 0);
+      spawnOrb(enemy.x, enemy.y, "credit", creditDrop);
+      spawnOrb(enemy.x + 8, enemy.y, "core", coreDrop);
+
+      if (enemies.length === 0) waveClearTimer = 0.8;
+    }
+  }
+
+  function hurtHero(dmg) {
+    if (hero.deadTimer > 0 || hero.invuln > 0) return;
+    if (hero.shieldTimer > 0) {
+      addFloatText(hero.x, hero.y - 26, "BLOCK", "#4ade80");
+      return;
+    }
+    hero.hp -= dmg;
+    hero.hurtFlash = 0.12;
+    addFloatText(hero.x + (Math.random() - 0.5) * 14, hero.y - 26, "-" + fmt(dmg), "#f87171");
+    if (hero.hp <= 0) {
+      hero.hp = 0;
+      heroDie();
+    }
+  }
+
+  function heroDie() {
+    hero.deadTimer = 2.2;
+    hero.targetX = null;
+    hero.targetY = null;
+    enemies.length = 0;
+    waveClearTimer = 0;
+    state.wave = 1;
+    showToast("K.O.! Stage startet bei Welle 1 – upgrade HP/REGEN!", 2600);
+    playTone(160, 0.35, "sawtooth");
+  }
+
+  function respawnHero() {
+    hero.x = 900;
+    hero.y = 900;
+    hero.hp = getCombatStats().maxHp;
+    hero.invuln = 2.0;
+    spawnWave();
+  }
+
+  function nearestEnemies(maxDist, count) {
+    return enemies
+      .map(e => ({ e, d: Math.hypot(e.x - hero.x, e.y - hero.y) }))
+      .filter(o => o.d < maxDist)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, count)
+      .map(o => o.e);
+  }
+
+  function triggerSkill(id) {
+    const sk = SKILLS.find(s => s.id === id);
+    if (!sk || skillCooldowns[id] > 0 || hero.deadTimer > 0) return;
+
+    skillCooldowns[id] = sk.cd;
+    state.skillCasts += 1;
+    updateMission("m2", 1);
+    playTone(440 + id * 75, 0.11, "sawtooth");
+
+    const stats = getCombatStats();
+    const targets = [...enemies];
+
+    if (id === 1) {
+      slashes.push({ x: hero.x, y: hero.y, angle: hero.facing, radius: 95, color: sk.color, life: 0.25 });
+      targets.forEach(e => {
+        if (Math.hypot(e.x - hero.x, e.y - hero.y) < 125) damageEnemy(e, stats.atk * 2.8, true);
+      });
+    } else if (id === 2) {
+      hero.overdriveTimer = 5.0;
+      showToast("OVERDRIVE AKTIV (+60% DMG)");
+    } else if (id === 3) {
+      const hit = nearestEnemies(320, 6);
+      hit.forEach(e => beams.push({ x1: hero.x, y1: hero.y, x2: e.x, y2: e.y, color: sk.color, life: 0.22 }));
+      hit.forEach(e => damageEnemy(e, stats.atk * 3.2, true));
+    } else if (id === 4) {
+      hero.x = Math.max(80, Math.min(WORLD_SIZE - 80, hero.x + Math.cos(hero.facing) * 120));
+      hero.y = Math.max(80, Math.min(WORLD_SIZE - 80, hero.y + Math.sin(hero.facing) * 120));
+      hero.invuln = Math.max(hero.invuln, 0.4);
+      slashes.push({ x: hero.x, y: hero.y, angle: hero.facing, radius: 80, color: sk.color, life: 0.22 });
+      targets.forEach(e => {
+        if (Math.hypot(e.x - hero.x, e.y - hero.y) < 100) damageEnemy(e, stats.atk * 2.2);
+      });
+    } else if (id === 5) {
+      hero.shieldTimer = 6.0;
+      showToast("NANO-SHIELD AKTIV");
+    } else if (id === 6) {
+      slashes.push({ x: hero.x, y: hero.y, angle: 0, radius: 190, color: sk.color, life: 0.32, full: true });
+      targets.forEach(e => {
+        if (Math.hypot(e.x - hero.x, e.y - hero.y) < 210) damageEnemy(e, stats.atk * 3.5, true);
+      });
+    }
+  }
+
+  // Wählt für Auto-Skills einen sinnvollen Skill (einer pro Intervall)
+  function pickAutoSkill(bestDist) {
+    const st = getCombatStats();
+    const ready = id => skillCooldowns[id] <= 0;
+    if (hero.hp < st.maxHp * 0.5 && ready(5)) return 5;
+    if (bestDist < 220 && ready(2)) return 2;
+    const near = nearestEnemies(210, 10).length;
+    if (near >= 3 && ready(6)) return 6;
+    if (bestDist < 125 && ready(1)) return 1;
+    if (bestDist < 320 && ready(3)) return 3;
+    return null;
+  }
+
+  /* =====================================================================
+     SKILL-LEISTE (einmal aufgebaut, nur Cooldowns werden aktualisiert)
+     ===================================================================== */
+  const skillCdEls = {};
+  function buildSkillsBar() {
+    const bar = document.getElementById("skills-bar");
+    bar.innerHTML = "";
+    SKILLS.forEach(sk => {
+      const slot = document.createElement("div");
+      slot.className = "skill-slot";
+      slot.innerHTML = `
+        <div class="skill-orb" style="box-shadow: 0 0 12px ${sk.color}55;">
+          <span>${sk.icon}</span>
+          <span class="skill-num">${sk.id}</span>
+          <div class="skill-cd" style="display:none"></div>
+        </div>
+        <span class="skill-name">${sk.name}</span>
+      `;
+      slot.addEventListener("click", () => triggerSkill(sk.id));
+      skillCdEls[sk.id] = slot.querySelector(".skill-cd");
+      bar.appendChild(slot);
+    });
+  }
+
+  function updateSkillsBar() {
+    SKILLS.forEach(sk => {
+      const el = skillCdEls[sk.id];
+      const cd = skillCooldowns[sk.id];
+      if (cd > 0) {
+        const txt = cd.toFixed(1);
+        if (el.textContent !== txt) el.textContent = txt;
+        if (el.style.display !== "flex") el.style.display = "flex";
+      } else if (el.style.display !== "none") {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  /* =====================================================================
+     BOTTOM-SHEET (UPGRADES, SUMMON x10, MERGE, MISSIONEN, SHOP)
+     ===================================================================== */
+  function openSheet(tab) {
+    activeTab = tab;
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    if (tab === "battle") {
+      closeSheet();
+      return;
+    }
+    sheetOpen = true;
+    document.getElementById("menu-sheet").classList.add("open");
+    renderSheetContent();
+  }
+
+  function closeSheet() {
+    sheetOpen = false;
+    document.getElementById("menu-sheet").classList.remove("open");
+    activeTab = "battle";
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "battle"));
+  }
+
+  const UPGRADE_COST = {
+    atk:   { base: 450000, growth: 1.012 },
+    crit:  { base: 380000, growth: 1.03 },
+    aspd:  { base: 320000, growth: 1.025 },
+    regen: { base: 240000, growth: 1.03 }
+  };
+  function getUpgradeCost(key, lv) {
+    const c = UPGRADE_COST[key];
+    return Math.floor(c.base * Math.pow(c.growth, Math.max(0, lv - 100)));
+  }
+
+  function getCoreCost(key) {
+    if (key === "tune") return Math.floor(5000 * Math.pow(1.15, state.bladeTune));
+    return Math.floor(8000 * Math.pow(1.2, state.droneLv));
+  }
+
+  function droneDmgPct() {
+    return 25 + state.droneLv * 5;
+  }
+
+  function refreshAffordability() {
+    if (!sheetOpen) return;
+    document.querySelectorAll("#sheet-content [data-up]").forEach(btn => {
+      btn.disabled = state.credits < getUpgradeCost(btn.dataset.up, state.upgrades[btn.dataset.up]);
+    });
+    document.querySelectorAll("#sheet-content [data-core]").forEach(btn => {
+      btn.disabled = state.cores < getCoreCost(btn.dataset.core);
+    });
+  }
+
+  function upgradeCard(key, title) {
+    const cost = getUpgradeCost(key, state.upgrades[key]);
+    return `
+      <div class="up-card">
+        <div class="up-meta">
+          <div class="up-title">${title} (Lv. ${state.upgrades[key]})</div>
+          <div class="up-cost">${fmt(cost)} Credits</div>
+        </div>
+        <button class="lvl-btn" data-up="${key}" ${state.credits < cost ? "disabled" : ""}>LV UP</button>
+      </div>`;
+  }
+
+  function renderSheetContent() {
+    const titleEl = document.getElementById("sheet-title");
+    const box = document.getElementById("sheet-content");
+    const stats = getCombatStats();
+
+    if (activeTab === "inventory") {
+      titleEl.textContent = "UPGRADES & CYBER-BLADE";
+      const cTune = getCoreCost("tune");
+      const cDrone = getCoreCost("drone");
+      box.innerHTML = `
+        <div class="blade-card">
+          <div class="blade-badge">⚔</div>
+          <div class="blade-info">
+            <div class="blade-name">${state.equippedBlade.name} Lv. ${state.equippedBlade.lv}</div>
+            <div class="blade-stats">ATK: ${fmt(stats.atk)} (+${bladeBonus()}%) · CRIT: ${(stats.critChance * 100).toFixed(1)}%</div>
+            <div class="blade-stats">HP: ${fmt(stats.maxHp)} · Regen: ${fmt(stats.regen)}/s</div>
+          </div>
+        </div>
+        <div class="upgrade-grid">
+          ${upgradeCard("atk", "ATK")}
+          ${upgradeCard("crit", "CRIT")}
+          ${upgradeCard("aspd", "ASPD")}
+          ${upgradeCard("regen", "HP/REGEN")}
+        </div>
+        <div class="sub-title">CORE-UPGRADES ◈</div>
+        <div class="list-stack">
+          <div class="list-row">
+            <div><strong>Blade-Tuning Lv. ${state.bladeTune}</strong><br><span style="color:#94a3b8;font-size:10px;">+10% Klingen-Bonus pro Stufe · ${fmt(cTune)} ◈</span></div>
+            <button class="action-pill" data-core="tune" ${state.cores < cTune ? "disabled" : ""}>TUNEN</button>
+          </div>
+          <div class="list-row">
+            <div><strong>Kampfdrohne Lv. ${state.droneLv}</strong><br><span style="color:#94a3b8;font-size:10px;">${state.droneLv > 0 ? `Schießt 1x/s mit ${droneDmgPct()}% ATK` : "Drohne greift automatisch an"} · ${fmt(cDrone)} ◈</span></div>
+            <button class="action-pill" data-core="drone" ${state.cores < cDrone ? "disabled" : ""}>${state.droneLv > 0 ? "UPGRADE" : "AKTIVIEREN"}</button>
+          </div>
+        </div>
+      `;
+
+      box.querySelectorAll("[data-up]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.up;
+          const cost = getUpgradeCost(k, state.upgrades[k]);
+          if (state.credits >= cost) {
+            const oldMax = getCombatStats().maxHp;
+            state.credits -= cost;
+            state.upgrades[k] += 1;
+            if (k === "atk") state.lv += 1;
+            if (k === "regen") hero.hp += getCombatStats().maxHp - oldMax;
+            playTone(680, 0.06, "sine");
+            saveState();
+            renderSheetContent();
+          }
+        });
+      });
+      box.querySelectorAll("[data-core]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.core;
+          const cost = getCoreCost(k);
+          if (state.cores < cost) return;
+          state.cores -= cost;
+          if (k === "tune") state.bladeTune += 1;
+          else state.droneLv += 1;
+          playTone(720, 0.08, "sine");
+          saveState();
+          renderSheetContent();
+        });
+      });
+    } else if (activeTab === "summon") {
+      titleEl.textContent = "GACHA SUMMON x10";
+      box.innerHTML = `
+        <div class="list-row">
+          <div><strong>10x Cyber-Capsule</strong><br><span style="color:#94a3b8;font-size:10px;">Kosten: 1.000 Gems (❖) · Mythic: +25% Klinge</span></div>
+          <button class="action-pill" id="do-summon-10" ${state.gems < 1000 ? "disabled" : ""}>SUMMON x10</button>
+        </div>
+        <div class="list-stack" id="summon-log"></div>
+      `;
+      document.getElementById("do-summon-10").addEventListener("click", () => {
+        if (state.gems < 1000) return;
+        state.gems -= 1000;
+        updateMission("m3", 1);
+        playTone(760, 0.12, "triangle");
+        const pool = ["Plasma Edge", "Neon Fang", "Volt Katana", "Ghost Glaive", "Quantum Blade"];
+        const drops = [];
+        for (let i = 0; i < 10; i++) {
+          const rRoll = Math.random();
+          const rarity = rRoll > 0.97 ? 4 : rRoll > 0.88 ? 3 : rRoll > 0.65 ? 2 : rRoll > 0.35 ? 1 : 0;
+          const base = pool[Math.floor(Math.random() * pool.length)];
+          addItem(base, rarity, 1);
+          drops.push({ base, rarity });
+          if (rarity === 4) {
+            state.equippedBlade.bonusPct += 25;
+            state.equippedBlade.lv += 5;
+          }
+        }
+        saveState();
+        showToast("10x SUMMON ABGESCHLOSSEN!");
+        renderSheetContent();
+        document.getElementById("summon-log").innerHTML = drops
+          .sort((a, b) => b.rarity - a.rarity)
+          .map(d => `<div class="list-row"><span style="color:${RARITY_COLORS[d.rarity]}">${itemName(d)}</span><span style="color:#38bdf8">+1</span></div>`)
+          .join("");
+      });
+    } else if (activeTab === "merge") {
+      titleEl.textContent = "AUTO-MERGE SYSTEM";
+      const sorted = [...state.inventory].sort((a, b) => b.rarity - a.rarity || a.base.localeCompare(b.base));
+      box.innerHTML = `
+        <div class="list-row">
+          <div><strong>3x Gleiche Items → Nächste Stufe</strong><br><span style="color:#94a3b8;font-size:10px;">Erhöht Klingen-Bonus dauerhaft</span></div>
+          <button class="action-pill" id="do-auto-merge">MERGE [AUTO]</button>
+        </div>
+        <div class="list-stack">
+          ${sorted.length ? sorted.map(it => `
+            <div class="list-row">
+              <span style="color:${RARITY_COLORS[it.rarity]}">${itemName(it)}</span>
+              <span style="color:#facc15">x${it.count}</span>
+            </div>
+          `).join("") : `<div class="list-row"><span style="color:#94a3b8">Inventar leer – mach einen Summon!</span></div>`}
+        </div>
+      `;
+      document.getElementById("do-auto-merge").addEventListener("click", () => {
+        let merged = 0;
+        let bonusGain = 0;
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const it of [...state.inventory]) {
+            while (it.count >= 3 && it.rarity < RARITIES.length - 1) {
+              it.count -= 3;
+              addItem(it.base, it.rarity + 1, 1);
+              const gain = 15 * RARITY_MULT[it.rarity + 1];
+              state.equippedBlade.bonusPct += gain;
+              bonusGain += gain;
+              merged += 1;
+              changed = true;
+            }
+          }
+        }
+        state.inventory = state.inventory.filter(it => it.count > 0);
+        saveState();
+        showToast(merged > 0 ? `${merged}x GEMERGED! +${bonusGain}% Klinge` : "Keine 3er-Stapel zum Mergen");
+        if (merged > 0) playTone(820, 0.12, "sine");
+        renderSheetContent();
+      });
+    } else if (activeTab === "missions") {
+      titleEl.textContent = "DAILY MISSIONS";
+      box.innerHTML = `<div class="list-stack">${state.missions.map(m => {
+        const done = m.progress >= m.target && !m.claimed;
+        return `
+          <div class="list-row">
+            <div>
+              <strong>${m.text}</strong><br>
+              <span style="color:#94a3b8;font-size:10px;">${m.progress}/${m.target} · +${m.rewardGems} ❖</span>
+            </div>
+            <button class="action-pill" data-claim="${m.id}" ${!done ? "disabled" : ""}>
+              ${m.claimed ? "ERHALTEN ✓" : "HOLEN"}
+            </button>
+          </div>`;
+      }).join("")}
+        <div style="color:#94a3b8;font-size:10px;text-align:center;">Missionen setzen sich jeden Tag um Mitternacht zurück.</div>
+      </div>`;
+
+      box.querySelectorAll("[data-claim]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const m = state.missions.find(x => x.id === btn.dataset.claim);
+          if (m && m.progress >= m.target && !m.claimed) {
+            m.claimed = true;
+            state.gems += m.rewardGems;
+            playTone(880, 0.14, "sine");
+            saveState();
+            renderSheetContent();
+          }
+        });
+      });
+    } else if (activeTab === "shop") {
+      titleEl.textContent = "CYBER-SHOP";
+      box.innerHTML = `
+        <div class="list-stack">
+          <div class="list-row">
+            <div><strong>Credit-Crate</strong><br><span style="color:#94a3b8;font-size:10px;">+50.0M Credits für 500 ❖</span></div>
+            <button class="action-pill" id="buy-credits" ${state.gems < 500 ? "disabled" : ""}>KAUFEN</button>
+          </div>
+          <div class="list-row">
+            <div><strong>Core-Pack</strong><br><span style="color:#94a3b8;font-size:10px;">+15.0K Cores für 400 ❖</span></div>
+            <button class="action-pill" id="buy-cores" ${state.gems < 400 ? "disabled" : ""}>KAUFEN</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("buy-credits").addEventListener("click", () => {
+        if (state.gems >= 500) {
+          state.gems -= 500;
+          state.credits += 50000000;
+          saveState();
+          renderSheetContent();
+          showToast("+50.0M Credits erhalten!");
+        }
+      });
+      document.getElementById("buy-cores").addEventListener("click", () => {
+        if (state.gems >= 400) {
+          state.gems -= 400;
+          state.cores += 15000;
+          saveState();
+          renderSheetContent();
+          showToast("+15.0K Cores erhalten!");
+        }
+      });
+    }
+  }
+
+  /* =====================================================================
+     SCHALTER, BUTTONS & EINGABE
+     ===================================================================== */
+  function syncToggles() {
+    const set = (id, on, text) => {
+      const el = document.getElementById(id);
+      el.classList.toggle("active", on);
+      el.textContent = text;
+    };
+    set("toggle-auto", state.autoBattle, `⚔ AUTO BATTLE: ${state.autoBattle ? "ON" : "OFF"}`);
+    set("toggle-skills", state.autoSkills, `✨ AUTO SKILLS: ${state.autoSkills ? "ON" : "OFF"}`);
+    set("toggle-speed", state.fastForward, `⏩ FAST FORWARD ${state.fastForward ? "2x" : "1x"}`);
+    set("toggle-buffs", state.buffsActive, `🔥 BUFFS ${state.buffsActive ? "ACTIVE" : "OFF"}`);
+    document.getElementById("btn-sound").textContent = state.soundOn ? "🔊" : "🔇";
+  }
+
+  document.getElementById("btn-close-sheet").addEventListener("click", closeSheet);
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => openSheet(btn.dataset.tab));
+  });
+
+  const toggleMap = {
+    "toggle-auto": "autoBattle",
+    "toggle-skills": "autoSkills",
+    "toggle-speed": "fastForward",
+    "toggle-buffs": "buffsActive"
+  };
+  Object.entries(toggleMap).forEach(([id, key]) => {
+    document.getElementById(id).addEventListener("click", () => {
+      state[key] = !state[key];
+      syncToggles();
+      saveState();
+    });
+  });
+
+  document.getElementById("btn-sound").addEventListener("click", () => {
+    state.soundOn = !state.soundOn;
+    syncToggles();
+    saveState();
+  });
+
+  let resetArmedAt = 0;
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    if (Date.now() - resetArmedAt > 3000) {
+      resetArmedAt = Date.now();
+      showToast("Nochmal ↺ tippen, um ALLES zurückzusetzen", 3000);
+      return;
+    }
+    resetArmedAt = 0;
+    try { localStorage.removeItem(SAVE_KEY); } catch {}
+    state = defaultState();
+    enemies.length = 0;
+    orbs.length = 0;
+    hero.deadTimer = 0;
+    for (const k in skillCooldowns) skillCooldowns[k] = 0;
+    respawnHero();
+    syncToggles();
+    saveState();
+    if (sheetOpen) renderSheetContent();
+    showToast("Spielstand zurückgesetzt");
+  });
+
+  const appShell = document.getElementById("app");
+  const canvas = document.getElementById("world-canvas");
+  const ctx = canvas.getContext("2d");
+
+  let viewW = 360;
+  let viewH = 640;
+
+  function resizeCanvas() {
+    const rect = appShell.getBoundingClientRect();
+    viewW = Math.max(240, Math.floor(rect.width || window.innerWidth));
+    viewH = Math.max(320, Math.floor(rect.height || window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+
+  canvas.addEventListener("pointerdown", e => {
+    if (sheetOpen || hero.deadTimer > 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const worldX = px + cam.x - viewW * 0.5;
+    const worldY = py + cam.y - viewH * 0.5;
+    hero.targetX = Math.max(80, Math.min(WORLD_SIZE - 80, worldX));
+    hero.targetY = Math.max(80, Math.min(WORLD_SIZE - 80, worldY));
+    hero.facing = Math.atan2(hero.targetY - hero.y, hero.targetX - hero.x);
+
+    const stats = getCombatStats();
+    let hitAny = false;
+    [...enemies].forEach(en => {
+      if (Math.hypot(en.x - worldX, en.y - worldY) < 68) {
+        damageEnemy(en, stats.atk * 1.4);
+        hitAny = true;
+      }
+    });
+    if (hitAny) {
+      hero.slashAnim = 0.18;
+      slashes.push({ x: hero.x, y: hero.y, angle: hero.facing, radius: 68, color: "#38bdf8", life: 0.18 });
+      playTone(620, 0.05, "triangle");
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      saveState();
+    } else {
+      checkDailyReset();
+      applyOffline();
+      saveState();
+    }
+  });
+
+  /* =====================================================================
+     UPDATE-LOOP
+     ===================================================================== */
+  let hudTimer = 0;
+  let affordTimer = 0;
+
+  function update(dt) {
+    const mult = state.fastForward ? 2 : 1;
+    const step = dt * mult;
+    const stats = getCombatStats();
+
+    for (const k in skillCooldowns) {
+      if (skillCooldowns[k] > 0) skillCooldowns[k] = Math.max(0, skillCooldowns[k] - step);
+    }
+
+    if (hero.overdriveTimer > 0) hero.overdriveTimer = Math.max(0, hero.overdriveTimer - step);
+    if (hero.shieldTimer > 0) hero.shieldTimer = Math.max(0, hero.shieldTimer - step);
+    if (hero.slashAnim > 0) hero.slashAnim = Math.max(0, hero.slashAnim - step);
+    if (hero.invuln > 0) hero.invuln = Math.max(0, hero.invuln - step);
+    if (hero.hurtFlash > 0) hero.hurtFlash = Math.max(0, hero.hurtFlash - step);
+    hero.droneAngle += step * 3.2;
+
+    // K.O.-Phase
+    if (hero.deadTimer > 0) {
+      hero.deadTimer -= step;
+      if (hero.deadTimer <= 0) {
+        hero.deadTimer = 0;
+        respawnHero();
+      }
+    } else {
+      hero.hp = Math.min(stats.maxHp, hero.hp + stats.regen * step);
+    }
+
+    // Nächste Welle nach kurzer Pause
+    if (waveClearTimer > 0 && hero.deadTimer <= 0) {
+      waveClearTimer -= step;
+      if (waveClearTimer <= 0) {
+        waveClearTimer = 0;
+        nextWave();
+      }
+    }
+
+    let nearest = null;
+    let bestDist = Infinity;
+    enemies.forEach(en => {
+      const d = Math.hypot(en.x - hero.x, en.y - hero.y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = en;
+      }
+      if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - step);
+      const contact = en.radius + hero.radius;
+      if (d > contact + 4 && d < 650 && d > 0) {
+        const spd = en.isBoss ? 48 : 62;
+        en.x += ((hero.x - en.x) / d) * spd * step;
+        en.y += ((hero.y - en.y) / d) * spd * step;
+      }
+      en.atkTimer -= step;
+      if (d < contact + 14 && en.atkTimer <= 0 && hero.deadTimer <= 0) {
+        en.atkTimer = en.isBoss ? 1.4 : 1.0;
+        hurtHero(enemyDamage(en.isBoss));
+      }
+    });
+
+    if (hero.deadTimer <= 0) {
+      if (state.autoBattle && nearest) {
+        hero.facing = Math.atan2(nearest.y - hero.y, nearest.x - hero.x);
+        if (bestDist > 64) {
+          hero.x += ((nearest.x - hero.x) / bestDist) * 165 * step;
+          hero.y += ((nearest.y - hero.y) / bestDist) * 165 * step;
+        }
+        hero.attackTimer -= step;
+        if (hero.attackTimer <= 0 && bestDist < 120) {
+          hero.attackTimer = 1 / stats.atkSpeed;
+          hero.slashAnim = 0.16;
+          slashes.push({ x: hero.x, y: hero.y, angle: hero.facing, radius: 64, color: "#38bdf8", life: 0.16 });
+          damageEnemy(nearest, stats.atk);
+        }
+        if (state.autoSkills) {
+          autoSkillTimer -= step;
+          if (autoSkillTimer <= 0) {
+            const id = pickAutoSkill(bestDist);
+            if (id) {
+              triggerSkill(id);
+              autoSkillTimer = 0.9;
+            }
+          }
+        }
+      } else if (hero.targetX !== null && hero.targetY !== null) {
+        const dx = hero.targetX - hero.x;
+        const dy = hero.targetY - hero.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          hero.x += (dx / dist) * 195 * step;
+          hero.y += (dy / dist) * 195 * step;
+        } else {
+          hero.targetX = null;
+          hero.targetY = null;
+        }
+      }
+
+      // Kampfdrohne
+      if (state.droneLv > 0) {
+        hero.droneTimer -= step;
+        if (hero.droneTimer <= 0) {
+          const t = nearestEnemies(280, 1)[0];
+          if (t) {
+            hero.droneTimer = 1.0;
+            const dxp = hero.x + Math.cos(hero.droneAngle) * DRONE_ORBIT;
+            const dyp = hero.y + Math.sin(hero.droneAngle) * DRONE_ORBIT;
+            hero.droneAim = Math.atan2(t.y - dyp, t.x - dxp);
+            beams.push({ x1: dxp, y1: dyp, x2: t.x, y2: t.y, color: "#c084fc", life: 0.12 });
+            damageEnemy(t, stats.atk * droneDmgPct() / 100);
+          }
+        }
+      }
+    }
+
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const o = orbs[i];
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.vx *= 0.92;
+      o.vy *= 0.92;
+      o.life -= step;
+      const dx = hero.x - o.x;
+      const dy = hero.y - o.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 150 && d > 1) {
+        o.x += (dx / d) * 280 * step;
+        o.y += (dy / d) * 280 * step;
+      }
+      // Einsammeln bei Berührung – oder automatisch, damit nichts verloren geht
+      if (d < 24 || o.life <= 0) {
+        collectOrb(o);
+        orbs.splice(i, 1);
+      }
+    }
+
+    for (let i = slashes.length - 1; i >= 0; i--) {
+      slashes[i].life -= step;
+      if (slashes[i].life <= 0) slashes.splice(i, 1);
+    }
+    for (let i = beams.length - 1; i >= 0; i--) {
+      beams[i].life -= step;
+      if (beams[i].life <= 0) beams.splice(i, 1);
+    }
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      floatTexts[i].y -= 32 * step;
+      floatTexts[i].life -= step;
+      if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+    }
+
+    cam.x += (hero.x - cam.x) * Math.min(1, dt * 8);
+    cam.y += (hero.y - cam.y) * Math.min(1, dt * 8);
+
+    updateSkillsBar();
+
+    hudTimer -= dt;
+    if (hudTimer <= 0) {
+      hudTimer = 0.1;
+      document.getElementById("stage-label").textContent = `STAGE ${state.chapter}-${state.stage}: NEO-SHIBUYA SLUMS`;
+      document.getElementById("wave-label").textContent = `${state.wave}/${state.maxWave} ☠`;
+      document.getElementById("stage-fill").style.width = `${(state.wave / state.maxWave) * 100}%`;
+      document.getElementById("hud-lv").textContent = state.lv;
+      document.getElementById("hud-cp").textContent = fmt(stats.cp);
+      document.getElementById("hud-credits").textContent = fmt(state.credits);
+      document.getElementById("hud-cores").textContent = fmt(state.cores);
+      document.getElementById("hud-gems").textContent = fmt(state.gems);
+    }
+
+    affordTimer -= dt;
+    if (affordTimer <= 0) {
+      affordTimer = 0.3;
+      refreshAffordability();
+    }
+  }
+
+  /* =====================================================================
+     ZEICHNEN
+     ===================================================================== */
+  function draw() {
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    ctx.save();
+    ctx.translate(viewW * 0.5 - cam.x, viewH * 0.5 - cam.y);
+
+    if (spriteReady(SPRITES.bg)) {
+      ctx.drawImage(SPRITES.bg, 0, 0, WORLD_SIZE, WORLD_SIZE);
+    } else {
+      ctx.fillStyle = "#0b1120";
+      ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      const grid = 120;
+      const startX = Math.floor((cam.x - viewW * 0.5) / grid) * grid;
+      const endX = cam.x + viewW * 0.5 + grid;
+      const startY = Math.floor((cam.y - viewH * 0.5) / grid) * grid;
+      const endY = cam.y + viewH * 0.5 + grid;
+      for (let x = startX; x <= endX; x += grid) {
+        ctx.beginPath(); ctx.moveTo(x, startY); ctx.lineTo(x, endY); ctx.stroke();
+      }
+      for (let y = startY; y <= endY; y += grid) {
+        ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(endX, y); ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = "rgba(244, 63, 94, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+
+    orbs.forEach(o => {
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = o.kind === "core" ? "#38bdf8" : "#facc15";
+      ctx.fill();
+    });
+
+    enemies.forEach(e => {
+      const sprite = e.isBoss ? SPRITES.boss : SPRITES.enemy;
+      if (spriteReady(sprite)) {
+        ctx.drawImage(sprite, e.x - e.radius, e.y - e.radius, e.radius * 2, e.radius * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : (e.isBoss ? "#e11d48" : "#334155");
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = e.isBoss ? "#facc15" : "#f43f5e";
+        ctx.stroke();
+      }
+      const bw = e.isBoss ? 48 : 30;
+      const pct = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 10, bw, 5);
+      ctx.fillStyle = "#f43f5e";
+      ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 10, bw * pct, 5);
+    });
+
+    // Held
+    ctx.save();
+    if (hero.deadTimer > 0) ctx.globalAlpha = 0.3;
+    else if (hero.invuln > 0) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 80));
+
+    if (hero.shieldTimer > 0) {
+      ctx.beginPath();
+      ctx.arc(hero.x, hero.y, hero.radius + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    if (spriteReady(SPRITES.hero)) {
+      ctx.drawImage(SPRITES.hero, hero.x - hero.radius, hero.y - hero.radius, hero.radius * 2, hero.radius * 2);
+    } else {
+      ctx.beginPath();
+      ctx.arc(hero.x, hero.y, hero.radius, 0, Math.PI * 2);
+      ctx.fillStyle = hero.hurtFlash > 0 ? "#f87171" : (hero.overdriveTimer > 0 ? "#facc15" : "#38bdf8");
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(hero.x, hero.y);
+    ctx.rotate(hero.facing + (hero.slashAnim > 0 ? 0.9 : 0));
+    if (spriteReady(SPRITES.blade)) {
+      ctx.drawImage(SPRITES.blade, 8, -10, 26, 20);
+    } else {
+      ctx.fillStyle = "#f472b6";
+      ctx.fillRect(10, -2.5, 22, 5);
+    }
+    ctx.restore();
+
+    const dxp = hero.x + Math.cos(hero.droneAngle) * DRONE_ORBIT;
+    const dyp = hero.y + Math.sin(hero.droneAngle) * DRONE_ORBIT;
+    if (spriteReady(SPRITES.drone)) {
+      // Aktiv: groß und zum Ziel ausgerichtet; inaktiv: klein und halbtransparent
+      const active = state.droneLv > 0;
+      const size = active ? 34 + Math.min(10, state.droneLv) : 22;
+      const bob = Math.sin(performance.now() / 260) * 2;
+      const faceLeft = Math.cos(hero.droneAim) < 0;
+      const tilt = Math.sin(hero.droneAim) * 0.35;
+      ctx.save();
+      if (!active) ctx.globalAlpha *= 0.45;
+      ctx.translate(dxp, dyp + bob);
+      ctx.scale(faceLeft ? -1 : 1, 1);
+      ctx.rotate(faceLeft ? -tilt : tilt);
+      ctx.drawImage(SPRITES.drone, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(dxp, dyp, state.droneLv > 0 ? 7 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = state.droneLv > 0 ? "#c084fc" : "#6b21a8";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Held-HP-Leiste
+    const hpStats = getCombatStats();
+    const hpPct = Math.max(0, hero.hp / hpStats.maxHp);
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(hero.x - 22, hero.y - hero.radius - 13, 44, 6);
+    ctx.fillStyle = hpPct > 0.5 ? "#22c55e" : hpPct > 0.25 ? "#facc15" : "#ef4444";
+    ctx.fillRect(hero.x - 22, hero.y - hero.radius - 13, 44 * hpPct, 6);
+
+    beams.forEach(b => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, b.life * 5);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    slashes.forEach(s => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.life * 3.5);
+      ctx.beginPath();
+      if (s.full) ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      else ctx.arc(s.x, s.y, s.radius, s.angle - 1.1, s.angle + 1.1);
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    floatTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+      ctx.font = ft.big ? "900 15px sans-serif" : "800 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+
+    // Mini-Radar
+    const rw = 76, rh = 76;
+    const rx = viewW - rw - 12;
+    const ry = 136;
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 14, 26, 0.78)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(rx + (hero.x / WORLD_SIZE) * rw, ry + (hero.y / WORLD_SIZE) * rh, 3, 0, Math.PI * 2);
+    ctx.fill();
+    enemies.forEach(e => {
+      ctx.fillStyle = e.isBoss ? "#facc15" : "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(rx + (e.x / WORLD_SIZE) * rw, ry + (e.y / WORLD_SIZE) * rh, e.isBoss ? 3.5 : 2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  /* =====================================================================
+     START
+     ===================================================================== */
+  checkDailyReset(true);
+  applyOffline();
+  hero.hp = getCombatStats().maxHp;
+  spawnWave();
+  buildSkillsBar();
+  syncToggles();
+  saveState();
+
+  setInterval(saveState, 5000);
+  setInterval(() => checkDailyReset(), 30000);
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
